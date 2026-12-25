@@ -5,16 +5,18 @@ const CONFIG = {
     howto:  "ChristmasCardIntro.mp4", // introduction / instructions (can't be replayed)
     intro:  "ChristmasCard01.mp4", // plays right before the phone passcode
     third:  "ChristmasCard003.mp4", // plays after the station word, before the kitten code phone
-    final:  "",   // last video (the dance), after the code
+    final:  "Dance.mp4", // last video (the dance), right after the congrats page
     bloopers: "Bloopers.mp4", // from the "See bloopers" button on the last video
   },
   // Text message shown on the phone after the passcode
   message: {
     from: "Natbutt",
-    text: "We found your iPhone. We will leave it with security at the station we are getting off the tube. We are tremendously good samaritans, but we think you should work for it to make up for your absent mindedness of losing your phone. So rather than tell you the station name, you have to figure it out.",
+    photo: "natbutt.jpg", // round profile photo (leave "" to show the first letter)
+    // "\n\n" starts a new paragraph inside the text bubble
+    text: "We found your iPhone. We will leave it with security at the station we are getting off the tube.\n\nWe are tremendously good samaritans, but we think you should work for it to make up for your absent mindedness of losing your phone.\n\nSo rather than tell you the station name, you have to figure it out.",
     // sent as a second message, shown as columns; first row is the header
     table: [
-      ["L", "W", "L"],
+      ["Li", "W", "Le"],
       ["2", "5", "4"],
       ["5", "7", "2"],
       ["9", "2", "5"],
@@ -39,7 +41,7 @@ const CONFIG = {
     ],
     word: [
       "These numbers seem to refer to something in the card.",
-      "L W L seem to be short for something.",
+      "Li W Le seem to be short for something.",
       "Line, Word, Letter",
       "Wood Green",
     ],
@@ -64,6 +66,7 @@ const STEPS = [
   { type: "phone" },
   { type: "message" },
   { type: "video", key: "third" },
+  { type: "slide", text: "Okay fit change!" },
   { type: "code" },
   { type: "congrats" },
   { type: "video", key: "final" }, // the card ends on this video
@@ -77,16 +80,35 @@ const sections = {
   message: $("message-step"),
   congrats: $("congrats-step"),
   title: $("title-step"),
+  slide: $("slide-step"),
   code: $("code-step"),
 };
 
 let stepIndex = -1;
 let placeholderTimer = null;
 
+// Train sounds: on every page with no video, except the first page and the
+// "based on a true story" page. They wait while any video's sound is still
+// going (like the first clue video after it cuts to the phone).
+const TRAIN_PAGES = ["phone", "message", "code", "congrats"];
+let currentPage = "start";
+function videoSoundPlaying() {
+  const v = $("video-slot").querySelector("video");
+  return !!v && !v.paused && !v.ended;
+}
+function updateTrain() {
+  if (!window.subway) return;
+  if (TRAIN_PAGES.includes(currentPage) && !videoSoundPlaying()) {
+    window.subway.start({ calm: currentPage === "congrats" });
+  } else {
+    window.subway.stop();
+  }
+}
+
 function show(name) {
   for (const [key, el] of Object.entries(sections)) el.hidden = key !== name;
-  // subway sounds only while the Peanut phone puzzle is on screen
-  if (window.subway) name === "phone" ? window.subway.start() : window.subway.stop();
+  currentPage = name;
+  updateTrain();
 }
 
 function next() {
@@ -95,9 +117,12 @@ function next() {
   if (!step) return;
   // chaos builds page by page, then congrats + the final video are calm and happy
   const calm = step.type === "congrats" || stepIndex === STEPS.length - 1;
-  if (window.setChaosLevel) window.setChaosLevel(calm ? 0 : stepIndex);
+  // the clue 3 video is a calm break: light snow, one slow train on the track
+  const calmBreak = step.type === "video" && step.key === "third";
+  if (window.setChaosLevel) window.setChaosLevel(calm ? 0 : calmBreak ? 1 : stepIndex);
   document.body.classList.toggle("peaceful", calm);
   if (step.type === "title") return startTitle(next);
+  if (step.type === "slide") return startSlide(step.text, next);
   if (step.type === "congrats") {
     show("congrats");
     $("congrats-btn").onclick = next;
@@ -105,10 +130,19 @@ function next() {
   }
   const isLast = stepIndex === STEPS.length - 1;
   if (step.type === "video" && isLast) playFinal(step.key);
+  else if (step.type === "video" && step.key === "third" && window.sfx) {
+    // victory "doo da doo doo" for solving the station, then the video
+    show("video");
+    $("video-slot").innerHTML = "";
+    setTimeout(() => playVideo(step.key, next), window.sfx.victory());
+  }
   else if (step.type === "video") playVideo(step.key, next);
   else if (step.type === "phone") startPhone(next);
   else if (step.type === "message") startMessage(next);
-  else if (step.type === "code") startPhone(next, "code", CONFIG.code);
+  else if (step.type === "code") {
+    if (window.sfx) window.sfx.womp(); // womp womp... another locked phone
+    startPhone(next, "code", CONFIG.code);
+  }
 }
 
 // ===== Title: type out, then "loosely" slides across underneath =====
@@ -128,6 +162,17 @@ function startTitle(onDone) {
     setTimeout(() => loosely.classList.add("in"), 600);   // slide in
     setTimeout(onDone, 600 + 1400 + 2200);                // hold, then the video
   }, 85);
+}
+
+// ===== Big text that slides across the screen, then moves on =====
+function startSlide(text, onDone) {
+  show("slide");
+  const el = $("slide-text");
+  el.textContent = text;
+  el.classList.remove("go");
+  void el.offsetWidth; // restart the animation
+  el.classList.add("go");
+  setTimeout(onDone, 3200);
 }
 
 // ===== Phone text chat (clue 2): you answer by texting back =====
@@ -174,7 +219,13 @@ function startMessage(onDone) {
   show("message");
   const { from, text, table } = CONFIG.message;
   $("msg-name").textContent = from;
-  $("msg-avatar").textContent = from.charAt(0).toUpperCase();
+  const avatar = $("msg-avatar");
+  if (CONFIG.message.photo) {
+    avatar.textContent = "";
+    avatar.style.background = `url("${CONFIG.message.photo}") center / cover no-repeat`;
+  } else {
+    avatar.textContent = from.charAt(0).toUpperCase();
+  }
   const thread = $("msg-thread");
   const form = $("msg-form");
   const input = $("msg-text");
@@ -198,6 +249,10 @@ function startMessage(onDone) {
     else b.append(content);
     thread.append(b);
     scrollDown();
+    if (window.sfx) {
+      if (side === "out") window.sfx.sent();          // swoosh
+      else if (side === "in") window.sfx.received();  // ding-ding (not for "..." dots)
+    }
     return b;
   };
   const tableNode = () => {
@@ -245,8 +300,8 @@ function startMessage(onDone) {
       if (!YES.test(said)) return reply([ASK_OK]);
       stage = "answer";
       busy = true;
-      if (window.sfx) window.sfx.suspense();   // duh duh duhhh
-      chatTimers.push(setTimeout(() => reply([tableNode(), ASK_ANSWER]), 2600));
+      // (no sting here any more; window.sfx.suspense() still exists if wanted)
+      chatTimers.push(setTimeout(() => reply([tableNode(), ASK_ANSWER]), 600));
       return;
     }
 
@@ -346,6 +401,8 @@ function playVideo(key, onDone) {
     video.addEventListener("play", syncPaused);
     video.addEventListener("pause", syncPaused);
     video.addEventListener("ended", finish);
+    // video sound starting/stopping turns the train off/on
+    ["play", "pause", "ended"].forEach((ev) => video.addEventListener(ev, updateTrain));
     // Slide bar under the video to skip forward or back
     const row = document.createElement("div");
     row.className = "seek-row";
@@ -406,9 +463,17 @@ function playVideo(key, onDone) {
 document.querySelectorAll(".rewatch-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const puzzle = btn.dataset.puzzle;
-    const prev = STEPS[stepIndex - 1];
+    // the nearest video before this puzzle (skips text pages like "Okay fit change!")
+    let p = stepIndex - 1;
+    while (p >= 0 && STEPS[p].type !== "video") p -= 1;
+    const prev = STEPS[p];
     if (!prev || prev.type !== "video" || prev.key === "howto") return;
-    playVideo(prev.key, () => show(puzzle));
+    const calmBreak = prev.key === "third"; // clue 3 video stays calm on replays too
+    if (calmBreak && window.setChaosLevel) window.setChaosLevel(1);
+    playVideo(prev.key, () => {
+      if (calmBreak && window.setChaosLevel) window.setChaosLevel(stepIndex);
+      show(puzzle);
+    });
   });
 });
 

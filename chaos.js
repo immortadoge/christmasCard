@@ -139,7 +139,23 @@
 
   const sectionsVisible = () => !document.getElementById("start-step").hidden;
 
-  if (!reduceMotion) spawnTrain({ calm: true });
-  const chaosTimer = setTimeout(startChaos, CALM_MS);
-  document.getElementById("start-btn").addEventListener("click", stopChaos);
+  // Browsers only allow sound after a tap, so the card waits for one.
+  // Tap -> calm part with Jingle Bells -> NOT CHILL + blizzard.
+  let chaosTimer = null;
+  function begin() {
+    const gate = document.getElementById("tap-gate");
+    gate.classList.add("gone");
+    setTimeout(() => gate.remove(), 600);
+    if (window.cardMusic) window.cardMusic.start();
+    if (!reduceMotion) spawnTrain({ calm: true });
+    chaosTimer = setTimeout(() => {
+      startChaos();
+      if (window.cardMusic && sectionsVisible()) window.cardMusic.blizzard();
+    }, CALM_MS);
+  }
+  document.getElementById("tap-gate").addEventListener("click", begin, { once: true });
+  document.getElementById("start-btn").addEventListener("click", () => {
+    stopChaos();
+    if (window.cardMusic) window.cardMusic.stop();
+  });
 })();
