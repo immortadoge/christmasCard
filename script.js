@@ -648,6 +648,9 @@ document.querySelectorAll(".hints").forEach((box) => {
   const rewatch = box.parentElement.querySelector(".rewatch-btn, .back-btn");
   row.append(b);
   if (rewatch) row.append(rewatch);
+  // novice "See family photos" sits in the same row
+  const photosBtn = box.parentElement.querySelector("#photos-btn");
+  if (photosBtn) row.append(photosBtn);
   box.append(row, list);
 });
 

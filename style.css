@@ -50,7 +50,7 @@ body {
 /* ===== Hints ===== */
 .hints { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .hint-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; justify-content: center; }
-.hint-row .rewatch-btn { font-size: 0.95rem; padding: 0.4rem 1rem; }
+.hint-row .rewatch-btn, .hint-row #photos-btn { font-size: 0.95rem; padding: 0.4rem 1rem; }
 .hint-btn:disabled { opacity: 0.4; cursor: default; }
 .hint-list { display: flex; flex-direction: column; gap: 0.3rem; }
 .hint-btn {
