@@ -7,10 +7,164 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="card">
-    <h1>Merry Christmas!</h1>
-    <p>Wishing you joy and peace this season.</p>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div id="train-layer" aria-hidden="true"></div>
+  <div class="track" aria-hidden="true"></div>
+
+  <main id="app">
+
+    <!-- Start: a tap is needed so videos can play with sound -->
+    <section id="start-step" class="step card">
+      <p class="vibe">
+        <span class="chill">☕ a calm, chill holiday card ☕</span>
+        <span class="not-chill">NOT CHILL</span>
+      </p>
+      <h1 id="start-title">Merry Christmas!</h1>
+      <p>Come experience our lit crazy Euro vaca where Nathan dun goofed</p>
+      <button id="start-btn" class="btn" disabled>Open your card</button>
+    </section>
+
+    <!-- Title: "*based on a true story" types out, then "loosely" slides in -->
+    <section id="title-step" class="step title-step" hidden>
+      <h1 class="true-story" aria-label="*based on a true story"><span id="typed"></span><span class="caret" aria-hidden="true"></span></h1>
+      <div id="loosely" class="loosely" aria-hidden="true">loosely</div>
+    </section>
+
+    <!-- Shared video step (used for all four videos) -->
+    <section id="video-step" class="step" hidden>
+      <h1 class="peace-title">🎄 Merry Christmas! Yayyy! 🎄</h1>
+      <div id="video-slot" class="video-wrap"></div>
+      <div class="video-btns">
+        <button id="final-replay-btn" class="btn btn-ghost" hidden>↻ Replay video</button>
+        <button id="bloopers-btn" class="btn" hidden>See bloopers</button>
+        <button id="dance-btn" class="btn" hidden>Watch dance</button>
+      </div>
+    </section>
+
+    <!-- iPhone passcode lock screen -->
+    <section id="phone-step" class="step" hidden>
+      <div class="phone">
+        <!-- Locked screen: shows first, then slides up to the passcode -->
+        <div id="lockscreen" class="lockscreen" hidden>
+          <svg class="ls-lock" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z" fill="currentColor"/>
+          </svg>
+          <div class="ls-date"></div>
+          <div class="ls-time"></div>
+          <div class="ls-swipe">Swipe up to open</div>
+        </div>
+        <!-- Face ID try that fails, between the lock screen and the passcode -->
+        <div id="faceid" class="faceid" hidden>
+          <svg class="faceid-glyph" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round">
+            <path d="M4 20V12a8 8 0 0 1 8-8h8M44 4h8a8 8 0 0 1 8 8v8M60 44v8a8 8 0 0 1-8 8h-8M20 60h-8a8 8 0 0 1-8-8v-8"/>
+            <path d="M22 24v5M42 24v5M32 24v13h-3"/>
+            <path class="faceid-mouth" d="M23 45c5 4 13 4 18 0"/>
+          </svg>
+          <div class="faceid-label">Face ID</div>
+        </div>
+        <div class="island"></div>
+        <div class="status-bar">
+          <span id="phone-time">9:41</span>
+          <span class="status-icons">
+            <span class="bars"><i></i><i></i><i></i><i></i></span>
+            <span class="battery"><i></i></span>
+          </span>
+        </div>
+
+        <div class="lock-head">
+          <svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z" fill="currentColor"/>
+          </svg>
+          <div class="lock-title">Enter Passcode</div>
+          <div id="dots" class="dots"></div>
+        </div>
+
+        <div id="keypad" class="keypad">
+          <button class="key" data-digit="1"><span class="num">1</span><span class="letters">&nbsp;</span></button>
+          <button class="key" data-digit="2"><span class="num">2</span><span class="letters">ABC</span></button>
+          <button class="key" data-digit="3"><span class="num">3</span><span class="letters">DEF</span></button>
+          <button class="key" data-digit="4"><span class="num">4</span><span class="letters">GHI</span></button>
+          <button class="key" data-digit="5"><span class="num">5</span><span class="letters">JKL</span></button>
+          <button class="key" data-digit="6"><span class="num">6</span><span class="letters">MNO</span></button>
+          <button class="key" data-digit="7"><span class="num">7</span><span class="letters">PQRS</span></button>
+          <button class="key" data-digit="8"><span class="num">8</span><span class="letters">TUV</span></button>
+          <button class="key" data-digit="9"><span class="num">9</span><span class="letters">WXYZ</span></button>
+          <span></span>
+          <button class="key" data-digit="0"><span class="num">0</span></button>
+          <span></span>
+        </div>
+
+        <div class="phone-bottom">
+          <button class="text-key" type="button">Emergency</button>
+          <button id="delete-key" class="text-key" type="button">Cancel</button>
+        </div>
+        <div class="home-bar"></div>
+      </div>
+      <div class="hints" data-puzzle="phone"></div>
+      <button class="btn btn-ghost rewatch-btn" data-puzzle="phone">↻ Replay video</button>
+    </section>
+
+    <!-- Phone with a text message (the clue) -->
+    <section id="message-step" class="step" hidden>
+      <div class="phone msg-phone">
+        <div class="island"></div>
+        <div class="status-bar">
+          <span class="phone-clock">9:41</span>
+          <span class="status-icons">
+            <span class="bars"><i></i><i></i><i></i><i></i></span>
+            <span class="battery"><i></i></span>
+          </span>
+        </div>
+        <div class="msg-header">
+          <span class="msg-back">‹</span>
+          <div class="msg-contact">
+            <div id="msg-avatar" class="avatar"></div>
+            <div id="msg-name" class="msg-name"></div>
+          </div>
+        </div>
+        <div class="msg-thread">
+          <div class="msg-time">Today <span class="phone-clock">9:41</span></div>
+          <div id="msg-typing" class="bubble in typing"><i></i><i></i><i></i></div>
+          <div id="msg-bubble" class="bubbles" hidden></div>
+        </div>
+        <div class="msg-input"><span>iMessage</span></div>
+        <div class="home-bar"></div>
+      </div>
+      <button id="msg-next-btn" class="btn">Enter code</button>
+    </section>
+
+    <!-- Word entry -->
+    <section id="word-step" class="step card" hidden>
+      <h2>What station do you need to go to?</h2>
+      <form id="word-form" class="entry-form" autocomplete="off">
+        <input id="word-input" type="text" placeholder="Type the station" aria-label="Station name">
+        <button class="btn" type="submit">Enter</button>
+      </form>
+      <p id="word-msg" class="msg" aria-live="polite"></p>
+      <div class="hints" data-puzzle="word"></div>
+      <button id="word-back-btn" class="btn btn-ghost back-btn">← Back</button>
+    </section>
+
+    <!-- Code entry -->
+    <!-- Congrats, right before the dance video -->
+    <section id="congrats-step" class="step card congrats" hidden>
+      <h1>🎉 Congratulations! 🎉</h1>
+      <p>You have completed the <b>Euro Wong Escape</b>.</p>
+      <p>The Wong Family was able to make their flight to get home in time for Christmas.</p>
+      <p>For your prize, you get to see the annual <b>Wong Family Christmas Dance</b>.</p>
+      <p>In past years, this was limited to one live performance a year for Grandma Diana. Now you too get to see it.</p>
+      <p class="priceless">Priceless!</p>
+      <button id="congrats-btn" class="btn">Watch the dance</button>
+    </section>
+
+    <!-- A second iPhone lock screen; script.js copies the phone in here -->
+    <section id="code-step" class="step" hidden>
+      <div class="hints" data-puzzle="code"></div>
+      <button class="btn btn-ghost rewatch-btn" data-puzzle="code">↻ Replay video</button>
+    </section>
+
   </main>
   <script src="script.js"></script>
+  <script src="chaos.js"></script>
 </body>
 </html>

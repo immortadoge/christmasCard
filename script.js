@@ -1,1 +1,516 @@
-// Christmas card scripts go here.
+// ===== Placeholders: change these =====
+const CONFIG = {
+  // Path or URL to an .mp4 file. Leave "" to show a placeholder box.
+  videos: {
+    howto:  "ChristmasCardIntro.mp4", // introduction / instructions (can't be replayed)
+    intro:  "ChristmasCard01.mp4", // plays right before the phone passcode
+    third:  "ChristmasCard003.mp4", // plays after the station word, before the kitten code phone
+    final:  "",   // last video (the dance), after the code
+    bloopers: "Bloopers.mp4", // from the "See bloopers" button on the last video
+  },
+  // Text message shown on the phone after the passcode
+  message: {
+    from: "Nathan",
+    text: "We found your iPhone. We will leave it with security at the station we are getting off the tube. We are tremendously good samaritans, but we think you should work for it to make up for your absent mindedness of losing your phone. So rather than tell you the station name, you have to figure it out.",
+    // sent as a second message, shown as columns; first row is the header
+    table: [
+      ["L", "W", "L"],
+      ["2", "5", "4"],
+      ["5", "7", "2"],
+      ["9", "2", "5"],
+      ["14", "4", "4"],
+      ["21", "3", "7"],
+      ["22", "1", "5"],
+      ["23", "6", "6"],
+      ["25", "5", "3"],
+      ["28", "13", "4"],
+    ],
+  },
+  passcode: "7819",      // phone lock screen passcode (digits only)
+  word: /^wood ?green$/i, // station answer: any caps, one optional space only between "wood" and "green"
+  code: "4823",          // secret code (digits only)
+  hints: {
+    // [hint 1, hint 2, hint 3, solution]
+    phone: [
+      "Look really close at the pictures.",
+      "What order did we see the sites?",
+      "Notice how Eliana is missing from one of the pictures.",
+      "7819",
+    ],
+    word: [
+      "These numbers seem to refer to something in the card.",
+      "L W L seem to be short for something.",
+      "Line, Word, Letter",
+      "Wood Green",
+    ],
+    code: [
+      "Did you notice our outfits changed?",
+      "Some sentences seem to link a color and a number...",
+      "We seem to celebrate at different times...",
+      "4823",
+    ],
+  },
+  placeholderSeconds: 3, // how long a placeholder "video" lasts
+  // Seconds into a video to cut to the next page (its sound keeps playing)
+  cutAt: { intro: 29 },
+  lockSeconds: 2,        // how long the locked phone shows before it opens
+};
+
+// ===== Order of the card =====
+const STEPS = [
+  { type: "video", key: "howto" }, // no replay button ever points here
+  { type: "title" },               // "*based on a true story" ... loosely
+  { type: "video", key: "intro" },
+  { type: "phone" },
+  { type: "message" },
+  { type: "word" },
+  { type: "video", key: "third" },
+  { type: "code" },
+  { type: "congrats" },
+  { type: "video", key: "final" }, // the card ends on this video
+];
+
+const $ = (id) => document.getElementById(id);
+const sections = {
+  start: $("start-step"),
+  video: $("video-step"),
+  phone: $("phone-step"),
+  message: $("message-step"),
+  congrats: $("congrats-step"),
+  title: $("title-step"),
+  word: $("word-step"),
+  code: $("code-step"),
+};
+
+let stepIndex = -1;
+let placeholderTimer = null;
+
+function show(name) {
+  for (const [key, el] of Object.entries(sections)) el.hidden = key !== name;
+}
+
+function next() {
+  stepIndex += 1;
+  const step = STEPS[stepIndex];
+  if (!step) return;
+  // chaos builds page by page, then congrats + the final video are calm and happy
+  const calm = step.type === "congrats" || stepIndex === STEPS.length - 1;
+  if (window.setChaosLevel) window.setChaosLevel(calm ? 0 : stepIndex);
+  document.body.classList.toggle("peaceful", calm);
+  if (step.type === "title") return startTitle(next);
+  if (step.type === "congrats") {
+    show("congrats");
+    $("congrats-btn").onclick = next;
+    return;
+  }
+  const isLast = stepIndex === STEPS.length - 1;
+  if (step.type === "video" && isLast) playFinal(step.key);
+  else if (step.type === "video") playVideo(step.key, next);
+  else if (step.type === "phone") startPhone(next);
+  else if (step.type === "message") startMessage(next);
+  else if (step.type === "word") startWord(next);
+  else if (step.type === "code") startPhone(next, "code", CONFIG.code);
+}
+
+// ===== Title: type out, then "loosely" slides across underneath =====
+function startTitle(onDone) {
+  show("title");
+  const text = "*based on a true story";
+  const typed = $("typed");
+  const loosely = $("loosely");
+  typed.textContent = "";
+  loosely.classList.remove("in");
+  let i = 0;
+  const tick = setInterval(() => {
+    i += 1;
+    typed.textContent = text.slice(0, i);
+    if (i < text.length) return;
+    clearInterval(tick);
+    setTimeout(() => loosely.classList.add("in"), 600);   // slide in
+    setTimeout(onDone, 600 + 1400 + 2200);                // hold, then the video
+  }, 85);
+}
+
+// ===== Phone text message =====
+let typingTimer = null;
+function startMessage(onDone) {
+  show("message");
+  const { from, text, table } = CONFIG.message;
+  $("msg-name").textContent = from;
+  $("msg-avatar").textContent = from.charAt(0).toUpperCase();
+  const wrap = $("msg-bubble");
+  wrap.innerHTML = "";
+  const textBubble = document.createElement("div");
+  textBubble.className = "bubble in";
+  textBubble.textContent = text;
+  wrap.append(textBubble);
+  if (table && table.length) {
+    const tb = document.createElement("div");
+    tb.className = "bubble in table-bubble";
+    const t = document.createElement("table");
+    table.forEach((row, r) => {
+      const tr = t.insertRow();
+      row.forEach((cell) => {
+        const c = document.createElement(r === 0 ? "th" : "td");
+        c.textContent = cell;
+        tr.append(c);
+      });
+    });
+    tb.append(t);
+    wrap.append(tb);
+  }
+  // "..." typing dots first, then the message pops in
+  $("msg-typing").hidden = false;
+  $("msg-bubble").hidden = true;
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    $("msg-typing").hidden = true;
+    $("msg-bubble").hidden = false;
+  }, 1500);
+  $("msg-next-btn").onclick = () => {
+    clearTimeout(typingTimer);
+    onDone();
+  };
+}
+
+// Back on the word page: return to the message, typing kept
+$("word-back-btn").addEventListener("click", () => {
+  show("message");
+  $("msg-typing").hidden = true;
+  $("msg-bubble").hidden = false;
+  $("msg-next-btn").onclick = () => { show("word"); $("word-input").focus(); };
+});
+
+function shake(el) {
+  el.classList.remove("shake");
+  void el.offsetWidth; // restart the animation
+  el.classList.add("shake");
+}
+
+// ===== Video =====
+// The last video stays on screen and gets its own Replay button.
+function playFinal(key = "final") {
+  playVideo(key, null);
+  const btn = $("final-replay-btn");
+  btn.hidden = false;
+  btn.onclick = () => playFinal(key);
+  $("bloopers-btn").hidden = false;
+  $("bloopers-btn").onclick = playBloopers;
+}
+
+// Bloopers page: replay the bloopers, or go back to the dance (final video)
+function playBloopers() {
+  playVideo("bloopers", null);
+  const btn = $("final-replay-btn");
+  btn.hidden = false;
+  btn.onclick = playBloopers;
+  $("dance-btn").hidden = false;
+  $("dance-btn").onclick = () => playFinal();
+}
+
+// onDone runs once when the video ends. Pass null to stay on the video.
+function playVideo(key, onDone) {
+  show("video");
+  $("final-replay-btn").hidden = true;
+  $("bloopers-btn").hidden = true;
+  $("dance-btn").hidden = true;
+  const slot = $("video-slot");
+  slot.innerHTML = "";
+  slot.classList.remove("paused");
+  clearInterval(placeholderTimer);
+
+  let done = false;
+  const finish = () => {
+    clearInterval(placeholderTimer);
+    if (done || !onDone) return;
+    done = true;
+    onDone();
+  };
+
+  const src = CONFIG.videos[key];
+  if (src) {
+    const video = document.createElement("video");
+    video.src = src;
+    // No controls: a click/tap pauses or resumes, and that's all.
+    video.controls = false;
+    video.playsInline = true;
+    video.disablePictureInPicture = true;
+    video.setAttribute("controlsList", "nodownload nofullscreen noremoteplayback noplaybackrate");
+    video.addEventListener("contextmenu", (e) => e.preventDefault()); // no "Show controls" menu
+    const syncPaused = () => slot.classList.toggle("paused", video.paused && !video.ended);
+    video.addEventListener("click", () => {
+      if (video.paused) video.play().catch(() => {});
+      else video.pause();
+    });
+    video.addEventListener("play", syncPaused);
+    video.addEventListener("pause", syncPaused);
+    video.addEventListener("ended", finish);
+    // Slide bar under the video to skip forward or back
+    const row = document.createElement("div");
+    row.className = "seek-row";
+    const bar = document.createElement("input");
+    bar.type = "range";
+    bar.className = "seek";
+    bar.min = 0; bar.max = 1000; bar.value = 0; bar.step = 1;
+    bar.setAttribute("aria-label", "Video position");
+    const clock = document.createElement("span");
+    clock.className = "seek-time";
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    let dragging = false;
+    const paint = () => {
+      const d = video.duration || 0;
+      if (!dragging && d) bar.value = (video.currentTime / d) * 1000;
+      bar.style.setProperty("--fill", `${bar.value / 10}%`);
+      clock.textContent = `${fmt(video.currentTime)} / ${fmt(d)}`;
+    };
+    video.addEventListener("timeupdate", paint);
+    video.addEventListener("loadedmetadata", paint);
+    bar.addEventListener("pointerdown", () => (dragging = true));
+    bar.addEventListener("pointerup", () => (dragging = false));
+    bar.addEventListener("input", () => {
+      if (video.duration) video.currentTime = (bar.value / 1000) * video.duration;
+      paint();
+    });
+    bar.addEventListener("change", () => (dragging = false));
+    row.append(bar, clock);
+    // Cut away early: the picture moves on, the sound keeps playing
+    const cut = CONFIG.cutAt[key];
+    if (cut) {
+      video.addEventListener("timeupdate", () => {
+        if (video.currentTime >= cut) finish();
+      });
+    }
+    slot.append(video, row);
+    video.play().catch(syncPaused); // if blocked, show ▶ so they can tap to play
+  } else {
+    const box = document.createElement("div");
+    box.className = "video-placeholder";
+    box.innerHTML = `<div class="ph-icon">▶</div>
+      <div>Video placeholder: <b>${key}</b></div>
+      <div class="ph-count"></div>`;
+    slot.append(box);
+    const count = box.querySelector(".ph-count");
+    let left = CONFIG.placeholderSeconds;
+    count.textContent = left;
+    placeholderTimer = setInterval(() => {
+      left -= 1;
+      count.textContent = left > 0 ? left : "▶ done";
+      if (left <= 0) finish();
+    }, 1000);
+  }
+}
+
+// "Replay video" on a puzzle page: watch the video before it again,
+// then come back to the same puzzle with what was typed kept.
+document.querySelectorAll(".rewatch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const puzzle = btn.dataset.puzzle;
+    const prev = STEPS[stepIndex - 1];
+    if (!prev || prev.type !== "video" || prev.key === "howto") return;
+    playVideo(prev.key, () => show(puzzle));
+  });
+});
+
+// ===== Hints: one button that steps Hint 1 -> Hint 2 -> Solution =====
+document.querySelectorAll(".hints").forEach((box) => {
+  const hints = CONFIG.hints[box.dataset.puzzle] || [];
+  const labels = ["Hint 1", "Hint 2", "Hint 3", "Solution"];
+  const row = document.createElement("div");
+  row.className = "hint-row";
+  const list = document.createElement("div");
+  list.className = "hint-list";
+  list.setAttribute("aria-live", "polite");
+
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "hint-btn";
+  let shown = 0;
+  const label = () => { b.textContent = labels[shown] || "Solution"; };
+  label();
+  b.addEventListener("click", () => {
+    if (shown >= hints.length) return;
+    const p = document.createElement("p");
+    p.className = "hint-text";
+    p.innerHTML = `<b>${labels[shown]}:</b> `;
+    p.append(hints[shown]);
+    list.append(p);
+    // if the new hint is off screen, scroll down until all of it shows
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => p.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" }));
+    shown += 1;
+    if (shown >= hints.length) b.disabled = true;
+    else label();
+  });
+
+  // Replay video sits next to the hint button
+  const rewatch = box.parentElement.querySelector(".rewatch-btn, .back-btn");
+  row.append(b);
+  if (rewatch) row.append(rewatch);
+  box.append(row, list);
+});
+
+// ===== iPhone passcode =====
+// The code page gets its own copy of the phone, with the kitten wallpaper.
+{
+  const copy = sections.phone.querySelector(".phone").cloneNode(true);
+  copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  copy.classList.add("kitten-phone");
+  copy.querySelector(".lockscreen").remove(); // only the first phone locks
+  copy.querySelector(".faceid").remove();
+  copy.querySelector(".status-bar span").classList.add("phone-clock");
+  sections.code.prepend(copy);
+}
+
+// Locked phone first; it slides open to the passcode screen.
+// A tap opens it sooner.
+let lockTimer = null;
+function showLockScreen() {
+  const lock = $("lockscreen");
+  const now = new Date();
+  lock.querySelector(".ls-time").textContent =
+    now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+  lock.querySelector(".ls-date").textContent =
+    now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  lock.classList.remove("open");
+  lock.hidden = false;
+  const open = () => {
+    clearTimeout(lockTimer);
+    lock.onclick = null;
+    lock.classList.add("open");
+    showFaceIdFail();
+    setTimeout(() => (lock.hidden = true), 600);
+  };
+  lock.onclick = open;
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(open, CONFIG.lockSeconds * 1000);
+}
+
+// Face ID scans, shakes "no", then hands over to the passcode keys.
+function showFaceIdFail() {
+  const f = $("faceid");
+  const label = f.querySelector(".faceid-label");
+  f.className = "faceid scanning";
+  label.textContent = "Face ID";
+  f.hidden = false;
+  setTimeout(() => {
+    f.className = "faceid failed";
+    label.textContent = "Face Not Recognized";
+    if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+  }, 1300);
+  setTimeout(() => f.classList.add("gone"), 2700);
+  setTimeout(() => (f.hidden = true), 3100);
+}
+
+// page: "phone" or "code". Works on the phone inside that page.
+function startPhone(onDone, page = "phone", passcode = CONFIG.passcode) {
+  show(page);
+  if (page === "phone") showLockScreen();
+  const root = sections[page].querySelector(".phone");
+  const dots = root.querySelector(".dots");
+  const del = root.querySelector(".phone-bottom .text-key:last-child");
+  const keypad = root.querySelector(".keypad");
+  const len = passcode.length;
+  let entered = "";
+  let locked = false;
+
+  dots.innerHTML = "";
+  for (let i = 0; i < len; i++) dots.append(document.createElement("span"));
+
+  const render = () => {
+    [...dots.children].forEach((d, i) => d.classList.toggle("filled", i < entered.length));
+    del.textContent = entered.length ? "Delete" : "Cancel";
+  };
+
+  const press = (digit) => {
+    if (locked || entered.length >= len) return;
+    entered += digit;
+    render();
+    if (entered.length < len) return;
+    locked = true;
+    setTimeout(() => {
+      if (entered === passcode) {
+        cleanup();
+        onDone();
+      } else {
+        shake(dots);
+        if (navigator.vibrate) navigator.vibrate(200);
+        setTimeout(() => { entered = ""; locked = false; render(); }, 450);
+      }
+    }, 150);
+  };
+
+  const onKey = (e) => {
+    const btn = e.target.closest(".key");
+    if (btn) press(btn.dataset.digit);
+  };
+  const onDelete = () => {
+    if (locked) return;
+    entered = entered.slice(0, -1);
+    render();
+  };
+  const onKeyboard = (e) => {
+    if (sections[page].hidden) return; // ignore keys while a video replays
+    if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key === "Backspace") onDelete();
+  };
+  const cleanup = () => {
+    keypad.removeEventListener("click", onKey);
+    del.removeEventListener("click", onDelete);
+    document.removeEventListener("keydown", onKeyboard);
+  };
+
+  keypad.addEventListener("click", onKey);
+  del.addEventListener("click", onDelete);
+  document.addEventListener("keydown", onKeyboard);
+  render();
+}
+
+function updateClock() {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+  $("phone-time").textContent = time;
+  document.querySelectorAll(".phone-clock").forEach((el) => (el.textContent = time));
+}
+updateClock();
+setInterval(updateClock, 10000);
+
+// ===== Word =====
+function startWord(onDone) {
+  show("word");
+  const form = $("word-form");
+  const input = $("word-input");
+  const msg = $("word-msg");
+  input.value = "";
+  msg.textContent = "";
+  input.focus();
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (CONFIG.word.test(input.value.trim())) {
+      form.onsubmit = null;
+      onDone();
+    } else {
+      msg.textContent = "Not quite. Try again!";
+      shake(input);
+      input.select();
+    }
+  };
+}
+
+// While a video shows: ← / → skip back / forward 5 seconds.
+// Other video keys (space, J/K/L, F, M...) do nothing.
+document.addEventListener("keydown", (e) => {
+  if (sections.video.hidden) return;
+  const video = $("video-slot").querySelector("video");
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    if (!video || !video.duration) return;
+    const step = e.key === "ArrowLeft" ? -5 : 5;
+    video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + step));
+  } else if (["ArrowUp", "ArrowDown", " ", "k", "j", "l", "f", "m", "Home", "End"].includes(e.key)) {
+    e.preventDefault();
+  }
+}, true);
+
+// ===== Start =====
+$("start-btn").addEventListener("click", next);
