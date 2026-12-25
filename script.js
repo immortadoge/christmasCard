@@ -463,27 +463,26 @@ function startMessage(onDone) {
         chatTimers.push(setTimeout(onDone, 1800));
       });
     }
+    const ASK_SOLUTION = "For the solution type solution";
     if (/^hint$/i.test(said)) {
       if (hintsUsed < hints.length) {
         const h = hints[hintsUsed];
         hintsUsed += 1;
         const left = hints.length - hintsUsed;
-        return reply([`Hint ${hintsUsed}: ${h} (${left ? `${left} hint${left > 1 ? "s" : ""} left` : "no hints left"})`]);
+        if (left) return reply([`Hint ${hintsUsed}: ${h} (${left} hint${left > 1 ? "s" : ""} left)`]);
+        return reply([`Hint ${hintsUsed}: ${h} (no hints left) ${ASK_SOLUTION}`]);
       }
-      if (hintsUsed === hints.length) {
-        hintsUsed += 1;
-        return reply(["Only solution left"]);
-      }
-      // asked again after "Only solution left": give it up
+      return reply([`Only solution left. ${ASK_SOLUTION}`]);
+    }
+    // "solution" only works once every hint has been used
+    if (/^solution$/i.test(said) && hintsUsed >= hints.length) {
       return reply([`Fine... it's ${solution}. Type it in.`]);
     }
-    if (/^solution$/i.test(said) && hintsUsed > hints.length) {
-      return reply([`Fine... it's ${solution}. Type it in.`]);
-    }
+    // wrong answer: a random "no", then the chart again
     let i;
     do { i = Math.floor(Math.random() * NOPE.length); } while (i === lastNope);
     lastNope = i;
-    reply([NOPE[i]]);
+    reply([NOPE[i], tableNode()]);
   };
   setTimeout(() => input.focus(), 50);
 }
@@ -755,10 +754,7 @@ document.querySelectorAll(".hints").forEach((box) => {
   hintResets.push(() => { shown = 0; list.innerHTML = ""; label(); });
   label();
 
-  // Replay video sits next to the hint button
-  const rewatch = box.parentElement.querySelector(".rewatch-btn, .back-btn");
   row.append(b);
-  if (rewatch) row.append(rewatch);
   box.append(row, list);
 });
 // chaos.js calls this when Novice / Intermediate / Expert is tapped
@@ -903,6 +899,25 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 10000);
+
+// ===== Puzzle page layout: [left extras] [PHONE, dead center] [big buttons + hints] =====
+["phone", "message", "code"].forEach((name) => {
+  const sec = sections[name];
+  const layout = sec.querySelector(".msg-layout");
+  if (!layout) return;
+  layout.classList.add("puzzle-layout");
+  const side = document.createElement("div");
+  side.className = "side-right";
+  // replay video + "go to another page" buttons, made big
+  sec.querySelectorAll(".rewatch-btn, #photos-btn, #map-btn").forEach((btn) => {
+    btn.classList.add("side-btn");
+    if (btn.id) btn.classList.add("side-btn-go");
+    side.append(btn);
+  });
+  const hints = sec.querySelector(".hints");
+  if (hints) side.append(hints);
+  layout.append(side);
+});
 
 // While a video shows: ← / → skip back / forward 5 seconds.
 // Other video keys (space, J/K/L, F, M...) do nothing.
