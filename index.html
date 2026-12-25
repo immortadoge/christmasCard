@@ -8,12 +8,17 @@
 </head>
 <body>
   <!-- One tap first, so the music is allowed to play -->
-  <button id="tap-gate" class="tap-gate" type="button">
+  <div id="tap-gate" class="tap-gate">
     <span class="tap-bell">🔔</span>
     <span class="tap-title">You've got a card!</span>
-    <span class="tap-sub">Tap anywhere to start (sound on 🔊)</span>
+    <span class="tap-sub">Pick a level to start (sound on 🔊)</span>
+    <div class="level-row">
+      <button class="level-btn" type="button" data-level="novice">Novice</button>
+      <button class="level-btn" type="button" data-level="intermediate">Intermediate</button>
+      <button class="level-btn" type="button" data-level="expert">Expert</button>
+    </div>
     <span class="tap-note">Pay attention to the videos and use the Christmas card to solve each puzzle</span>
-  </button>
+  </div>
   <canvas id="snow" aria-hidden="true"></canvas>
   <div id="train-layer" aria-hidden="true"></div>
   <div class="track" aria-hidden="true"></div>
@@ -35,6 +40,13 @@
     <section id="title-step" class="step title-step" hidden>
       <h1 class="true-story" aria-label="*based on a true story"><span id="typed"></span><span class="caret" aria-hidden="true"></span></h1>
       <div id="loosely" class="loosely" aria-hidden="true">loosely</div>
+    </section>
+
+    <!-- A note between pages (after the clue 3 video) -->
+    <div id="nathan-rain" class="nathan-rain" aria-hidden="true"></div>
+    <section id="note-step" class="step card note" hidden>
+      <p id="note-text" class="note-text"></p>
+      <button id="note-btn" class="btn" hidden>Let's do it</button>
     </section>
 
     <!-- Big sliding text between pages ("Okay fit change!") -->
@@ -114,10 +126,15 @@
       </div>
       <div class="hints" data-puzzle="phone"></div>
       <button class="btn btn-ghost rewatch-btn" data-puzzle="phone">↻ Replay video</button>
+      <button id="photos-btn" class="btn btn-ghost" type="button" hidden>📸 See family photos</button>
     </section>
 
     <!-- Phone with a text message (the clue) -->
     <section id="message-step" class="step" hidden>
+      <div class="msg-layout">
+      <aside id="cipher-note" class="cipher-note" hidden>
+        The Ottendorf cipher is a book cipher variant--often associated with three-number coordinates--that hides a message by pointing to specific spots inside an agreed-upon book or text
+      </aside>
       <div class="phone msg-phone">
         <div class="island"></div>
         <div class="status-bar">
@@ -143,9 +160,44 @@
         </form>
         <div class="home-bar"></div>
       </div>
+      </div>
+      <button id="map-btn" class="btn btn-ghost" type="button" hidden>🗺️ See Underground map</button>
+    </section>
+
+    <!-- Family photos (novice, passcode phone) -->
+    <section id="photos-step" class="step photos-step" hidden>
+      <h2>📸 Family photos</h2>
+      <div class="photo-grid">
+        <img src="photos/1-wimbledon.jpg" alt="Family at Wimbledon Centre Court">
+        <img src="photos/2-stonehedge.jpg" alt="Family at Stonehenge">
+        <img src="photos/3-cemetery.jpg" alt="Family at the Normandy American Cemetery">
+        <img src="photos/4-bunker.jpg" alt="Family inside a beach bunker">
+        <img src="photos/5-escape.jpg" alt="Family in an escape room">
+      </div>
+      <button id="photos-back" class="btn" type="button">← Go back to phone</button>
+    </section>
+
+    <!-- Underground map (novice + intermediate) -->
+    <section id="map-step" class="step map-step" hidden>
+      <img class="tube-map" src="piccadilly-line.png" alt="Piccadilly Line 2026 map, from Uxbridge and Heathrow to Cockfosters">
+      <button id="map-back" class="btn" type="button">← Back to phone</button>
     </section>
 
     <!-- Code entry -->
+    <!-- Quiz to unlock the bloopers -->
+    <section id="quiz-step" class="step card quiz" hidden>
+      <h2>🎬 Unlock the bloopers</h2>
+      <p class="quiz-q">What was the 2nd thing that was kissed?</p>
+      <div class="quiz-options">
+        <button class="quiz-opt" type="button" data-answer="Peanut">1) Peanut</button>
+        <button class="quiz-opt" type="button" data-answer="Miso">2) Miso</button>
+        <button class="quiz-opt" type="button" data-answer="Jellybean">3) Jellybean</button>
+        <button class="quiz-opt" type="button" data-answer="Misotoe">4) Misotoe</button>
+      </div>
+      <p id="quiz-msg" class="msg" aria-live="polite"></p>
+      <button id="quiz-back" class="btn btn-ghost" type="button">← Back to the dance</button>
+    </section>
+
     <!-- Congrats, right before the dance video -->
     <section id="congrats-step" class="step card congrats" hidden>
       <h1>🎉 Congratulations! 🎉</h1>

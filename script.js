@@ -55,6 +55,8 @@ const CONFIG = {
   placeholderSeconds: 3, // how long a placeholder "video" lasts
   // Seconds into a video to cut to the next page (its sound keeps playing)
   cutAt: { intro: 29 },
+  // Sounds at a moment in a video: [seconds, sound name in window.sfx]
+  cues: { third: [[12.4, "rush"]] }, // she points at her watch: gotta go!
   lockSeconds: 2,        // how long the locked phone shows before it opens
 };
 
@@ -66,7 +68,7 @@ const STEPS = [
   { type: "phone" },
   { type: "message" },
   { type: "video", key: "third" },
-  { type: "slide", text: "Okay fit change!" },
+  { type: "note", text: "Nathan is so grateful for you retrieving his phone, he has one more challenge for you. Unlock his phone to unlock one final surprise :)\n\nAnd did you notice what a cute fit change!" },
   { type: "code" },
   { type: "congrats" },
   { type: "video", key: "final" }, // the card ends on this video
@@ -81,6 +83,10 @@ const sections = {
   congrats: $("congrats-step"),
   title: $("title-step"),
   slide: $("slide-step"),
+  quiz: $("quiz-step"),
+  map: $("map-step"),
+  photos: $("photos-step"),
+  note: $("note-step"),
   code: $("code-step"),
 };
 
@@ -90,7 +96,7 @@ let placeholderTimer = null;
 // Train sounds: on every page with no video, except the first page and the
 // "based on a true story" page. They wait while any video's sound is still
 // going (like the first clue video after it cuts to the phone).
-const TRAIN_PAGES = ["phone", "message", "code", "congrats"];
+const TRAIN_PAGES = ["phone", "photos", "message", "map", "congrats"]; // the kitten phone is calm: music, no train
 let currentPage = "start";
 function videoSoundPlaying() {
   const v = $("video-slot").querySelector("video");
@@ -111,18 +117,36 @@ function show(name) {
   updateTrain();
 }
 
+// How wild the snow and trains are on each step
+function levelFor(i) {
+  const step = STEPS[i];
+  if (!step) return 0;
+  if (step.type === "congrats" || i === STEPS.length - 1) return 0;
+  if (step.type === "code") return 0; // kitten phone: light snow, no trains
+  // calm stretch: clue 3 video through the kitten phone (light snow, one slow train)
+  const calmIndex = STEPS.findIndex((s) => s.type === "video" && s.key === "third");
+  const codeIndex = STEPS.findIndex((s) => s.type === "code");
+  if (i >= calmIndex && i <= codeIndex) return 1;
+  return i;
+}
+
 function next() {
   stepIndex += 1;
   const step = STEPS[stepIndex];
   if (!step) return;
   // chaos builds page by page, then congrats + the final video are calm and happy
   const calm = step.type === "congrats" || stepIndex === STEPS.length - 1;
-  // the clue 3 video is a calm break: light snow, one slow train on the track
-  const calmBreak = step.type === "video" && step.key === "third";
-  if (window.setChaosLevel) window.setChaosLevel(calm ? 0 : calmBreak ? 1 : stepIndex);
+  if (window.setChaosLevel) window.setChaosLevel(levelFor(stepIndex));
   document.body.classList.toggle("peaceful", calm);
   if (step.type === "title") return startTitle(next);
   if (step.type === "slide") return startSlide(step.text, next);
+  if (step.type === "note") {
+    show("note");
+    $("note-text").textContent = step.text;
+    $("note-btn").onclick = () => { stopNathanRain(); next(); };
+    startNathanRain();
+    return;
+  }
   if (step.type === "congrats") {
     show("congrats");
     $("congrats-btn").onclick = next;
@@ -134,14 +158,26 @@ function next() {
     // victory "doo da doo doo" for solving the station, then the video
     show("video");
     $("video-slot").innerHTML = "";
-    setTimeout(() => playVideo(step.key, next), window.sfx.victory());
+    setTimeout(() => {
+      // celebration music softly under the clue 3 video
+      if (window.cardMusic) window.cardMusic.celebrate();
+      playVideo(step.key, () => {
+        if (window.cardMusic) window.cardMusic.stop();
+        next();
+      });
+    }, window.sfx.victory());
   }
   else if (step.type === "video") playVideo(step.key, next);
   else if (step.type === "phone") startPhone(next);
   else if (step.type === "message") startMessage(next);
   else if (step.type === "code") {
-    if (window.sfx) window.sfx.womp(); // womp womp... another locked phone
-    startPhone(next, "code", CONFIG.code);
+    $("clue3-pic").hidden = (window.cardLevel || "expert") !== "novice";
+    // calm: Christmas music, no train, no womp
+    if (window.cardMusic) window.cardMusic.play("jingle", 0.35);
+    startPhone(() => {
+      if (window.cardMusic) window.cardMusic.stop();
+      next();
+    }, "code", CONFIG.code);
   }
 }
 
@@ -162,6 +198,48 @@ function startTitle(onDone) {
     setTimeout(() => loosely.classList.add("in"), 600);   // slide in
     setTimeout(onDone, 600 + 1400 + 2200);                // hold, then the video
   }, 85);
+}
+
+// ===== Nathan photos falling like snow on the note page =====
+// One at a time in order (1 -> 5), then a second round all mixed up.
+// The button shows once every photo has had its turn.
+const NATHAN_PICS = [1, 2, 3, 4, 5].map((n) => `nathan/nathan${n}.png`);
+const RAIN_GAP_MS = 900;   // delay between each new photo
+const RAIN_ROUNDS = 3;     // how many times the 5 photos fall (a bunch of them)
+let rainTimers = [];
+function startNathanRain() {
+  stopNathanRain();
+  const layer = $("nathan-rain");
+  const btn = $("note-btn");
+  btn.hidden = true;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const order = [];
+  for (let r = 0; r < RAIN_ROUNDS; r++) order.push(...NATHAN_PICS);
+  order.forEach((src, i) => {
+    rainTimers.push(setTimeout(() => {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      img.className = "nathan-drop";
+      const size = 90 + Math.random() * 90;        // 90 - 180 px wide
+      const fall = 6 + Math.random() * 4;          // 6 - 10 s to fall
+      img.style.width = `${size}px`;
+      img.style.left = `${Math.random() * 92}vw`;
+      img.style.setProperty("--spin", `${(Math.random() - 0.5) * 70}deg`);
+      img.style.setProperty("--drift", `${(Math.random() - 0.5) * 18}vw`);
+      img.style.animationDuration = reduce ? "0s" : `${fall}s`;
+      img.addEventListener("animationend", () => img.remove());
+      layer.append(img);
+    }, i * RAIN_GAP_MS));
+  });
+  // show the button after the last photo has started falling
+  rainTimers.push(setTimeout(() => { btn.hidden = false; }, order.length * RAIN_GAP_MS + 800));
+}
+function stopNathanRain() {
+  rainTimers.forEach(clearTimeout);
+  rainTimers = [];
+  const layer = $("nathan-rain");
+  if (layer) layer.innerHTML = "";
 }
 
 // ===== Big text that slides across the screen, then moves on =====
@@ -217,7 +295,18 @@ const NOPE = [
 let chatTimers = [];
 function startMessage(onDone) {
   show("message");
-  const { from, text, table } = CONFIG.message;
+  const { from, table } = CONFIG.message;
+  // Level changes: novice + intermediate are told it's an Ottendorf cipher and
+  // get the tube map; novice also gets the cipher note on the left.
+  const level = window.cardLevel || "expert";
+  let text = CONFIG.message.text;
+  if (level !== "expert") {
+    text = text.replace("you have to figure it out.", "you have to use an Ottendorf cipher.");
+  }
+  $("cipher-note").hidden = level !== "novice";
+  $("map-btn").hidden = level === "expert";
+  $("map-btn").onclick = () => show("map");
+  $("map-back").onclick = () => show("message");
   $("msg-name").textContent = from;
   const avatar = $("msg-avatar");
   if (CONFIG.message.photo) {
@@ -351,7 +440,37 @@ function playFinal(key = "final") {
   btn.hidden = false;
   btn.onclick = () => playFinal(key);
   $("bloopers-btn").hidden = false;
-  $("bloopers-btn").onclick = playBloopers;
+  $("bloopers-btn").onclick = () => (bloopersUnlocked ? playBloopers() : showQuiz());
+}
+
+// Answer a question to unlock the bloopers (only needed once)
+const QUIZ_ANSWER = "Misotoe";
+const QUIZ_NOPE = ["Nope! Try again.", "Not that one!", "Wrong! Think harder.", "Nice try. Nope.", "Nuh uh. Try again."];
+let bloopersUnlocked = false;
+function showQuiz() {
+  const v = $("video-slot").querySelector("video");
+  if (v) v.pause();
+  show("quiz");
+  const msg = $("quiz-msg");
+  msg.textContent = "";
+  document.querySelectorAll(".quiz-opt").forEach((b) => {
+    b.classList.remove("wrong", "right");
+    b.disabled = false;
+    b.onclick = () => {
+      if (b.dataset.answer === QUIZ_ANSWER) {
+        b.classList.add("right");
+        msg.textContent = "Correct! Roll the bloopers! 🎬";
+        bloopersUnlocked = true;
+        document.querySelectorAll(".quiz-opt").forEach((x) => (x.disabled = true));
+        setTimeout(playBloopers, 1200);
+      } else {
+        b.classList.add("wrong");
+        b.disabled = true;
+        msg.textContent = QUIZ_NOPE[Math.floor(Math.random() * QUIZ_NOPE.length)];
+      }
+    };
+  });
+  $("quiz-back").onclick = () => playFinal();
 }
 
 // Bloopers page: replay the bloopers, or go back to the dance (final video)
@@ -401,6 +520,18 @@ function playVideo(key, onDone) {
     video.addEventListener("play", syncPaused);
     video.addEventListener("pause", syncPaused);
     video.addEventListener("ended", finish);
+    // timed sounds (fire when playing past the moment, not when jumping over it)
+    const cues = CONFIG.cues[key] || [];
+    let cuePrev = 0;
+    video.addEventListener("timeupdate", () => {
+      const now = video.currentTime;
+      if (now - cuePrev > 0 && now - cuePrev < 1.5) {
+        cues.forEach(([at, name]) => {
+          if (cuePrev < at && now >= at && window.sfx && window.sfx[name]) window.sfx[name]();
+        });
+      }
+      cuePrev = now;
+    });
     // video sound starting/stopping turns the train off/on
     ["play", "pause", "ended"].forEach((ev) => video.addEventListener(ev, updateTrain));
     // Slide bar under the video to skip forward or back
@@ -470,8 +601,13 @@ document.querySelectorAll(".rewatch-btn").forEach((btn) => {
     if (!prev || prev.type !== "video" || prev.key === "howto") return;
     const calmBreak = prev.key === "third"; // clue 3 video stays calm on replays too
     if (calmBreak && window.setChaosLevel) window.setChaosLevel(1);
+    if (calmBreak && window.cardMusic) window.cardMusic.play("deck", 0.22);
     playVideo(prev.key, () => {
-      if (calmBreak && window.setChaosLevel) window.setChaosLevel(stepIndex);
+      if (calmBreak && window.setChaosLevel) window.setChaosLevel(levelFor(stepIndex));
+      if (calmBreak && window.cardMusic) {
+        if (puzzle === "code") window.cardMusic.play("jingle", 0.35); // back to the calm music
+        else window.cardMusic.stop();
+      }
       show(puzzle);
     });
   });
@@ -524,7 +660,17 @@ document.querySelectorAll(".hints").forEach((box) => {
   copy.querySelector(".lockscreen").remove(); // only the first phone locks
   copy.querySelector(".faceid").remove();
   copy.querySelector(".status-bar span").classList.add("phone-clock");
-  sections.code.prepend(copy);
+  // Novice gets a picture of the card's text next to the kitten phone
+  const layout = document.createElement("div");
+  layout.className = "msg-layout";
+  const pic = document.createElement("img");
+  pic.id = "clue3-pic";
+  pic.className = "clue3-pic";
+  pic.src = "clue3-card.jpg";
+  pic.alt = "Part of the Christmas card: the paragraphs about Eliana, Nathan, Kim and Darren, each boxed in a color";
+  pic.hidden = true;
+  layout.append(pic, copy);
+  sections.code.prepend(layout);
 }
 
 // Locked phone first; it slides open to the passcode screen.
@@ -570,7 +716,12 @@ function showFaceIdFail() {
 // page: "phone" or "code". Works on the phone inside that page.
 function startPhone(onDone, page = "phone", passcode = CONFIG.passcode) {
   show(page);
-  if (page === "phone") showLockScreen();
+  if (page === "phone") {
+    showLockScreen();
+    $("photos-btn").hidden = (window.cardLevel || "expert") !== "novice";
+    $("photos-btn").onclick = () => { show("photos"); scrollTo(0, 0); };
+    $("photos-back").onclick = () => show("phone");
+  }
   const root = sections[page].querySelector(".phone");
   const dots = root.querySelector(".dots");
   const del = root.querySelector(".phone-bottom .text-key:last-child");

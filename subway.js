@@ -426,5 +426,49 @@
     });
   }
 
-  window.sfx = { suspense, victory, womp, sent, received };
+  // "We gotta go!": a clock ticking faster and faster, under a rising whoosh
+  function rush() {
+    const out = jingleOut(); out.gain.value = 0.6;
+    const t0 = ctx.currentTime + 0.02;
+    const LEN = 2.2;
+    // ticks: gap shrinks from 0.22 s to 0.05 s
+    let t = t0, gap = 0.22, hi = true;
+    while (t < t0 + LEN) {
+      const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = hi ? 2200 : 1700;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2000; bp.Q.value = 4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      o.connect(bp).connect(g).connect(out);
+      o.start(t); o.stop(t + 0.04);
+      hi = !hi;
+      t += gap;
+      gap = Math.max(0.05, gap * 0.88);
+    }
+    // whoosh: noise swelling up and rising in pitch
+    const n = ctx.createBufferSource(); n.buffer = ctx._white; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(300, t0);
+    bp.frequency.exponentialRampToValueAtTime(3500, t0 + LEN);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.35, t0 + LEN - 0.15);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + LEN + 0.25);
+    n.connect(bp).connect(g).connect(out);
+    n.start(t0); n.stop(t0 + LEN + 0.3);
+    // rising tone so it feels urgent
+    const o = ctx.createOscillator(); o.type = "sawtooth";
+    o.frequency.setValueAtTime(220, t0);
+    o.frequency.exponentialRampToValueAtTime(880, t0 + LEN);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1200;
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.exponentialRampToValueAtTime(0.05, t0 + LEN - 0.1);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + LEN + 0.15);
+    o.connect(lp).connect(og).connect(out);
+    o.start(t0); o.stop(t0 + LEN + 0.2);
+  }
+
+  window.sfx = { suspense, victory, womp, sent, received, rush };
 })();

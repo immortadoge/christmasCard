@@ -128,6 +128,7 @@
     targetCount = 90 + n * 45;
     speed = 1 + n * 0.4;
     gustAmp = n >= 2 ? n * 0.6 : 0;
+    if (n === 0) layer.innerHTML = ""; // no trains at all, even ones mid-way across
     if (reduceMotion || n === 0) return;
     // trains come more often, and go wild from level 3
     const every = Math.max(1200, 8000 - n * 1100);
@@ -142,7 +143,8 @@
   // Browsers only allow sound after a tap, so the card waits for one.
   // Tap -> calm part with Jingle Bells -> NOT CHILL + blizzard.
   let chaosTimer = null;
-  function begin() {
+  function begin(level) {
+    window.cardLevel = level; // "novice" | "intermediate" | "expert"
     const gate = document.getElementById("tap-gate");
     gate.classList.add("gone");
     setTimeout(() => gate.remove(), 600);
@@ -153,7 +155,13 @@
       if (window.cardMusic && sectionsVisible()) window.cardMusic.blizzard();
     }, CALM_MS);
   }
-  document.getElementById("tap-gate").addEventListener("click", begin, { once: true });
+  // Picking a level is the tap that lets the music play
+  document.querySelectorAll(".level-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (window.cardLevel) return; // only once
+      begin(b.dataset.level);
+    })
+  );
   document.getElementById("start-btn").addEventListener("click", () => {
     stopChaos();
     if (window.cardMusic) window.cardMusic.stop();
