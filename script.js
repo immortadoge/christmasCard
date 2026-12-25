@@ -142,7 +142,11 @@ function next() {
   if (step.type === "slide") return startSlide(step.text, next);
   if (step.type === "note") {
     show("note");
-    $("note-text").textContent = step.text;
+    // Expert doesn't get the "fit change" nudge
+    const noteText = (window.cardLevel || "expert") === "expert"
+      ? step.text.replace(/\s*And did you notice what a cute fit change!\s*$/, "")
+      : step.text;
+    $("note-text").textContent = noteText;
     $("note-btn").onclick = () => { stopNathanRain(); next(); };
     startNathanRain();
     return;
