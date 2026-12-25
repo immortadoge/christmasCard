@@ -95,7 +95,7 @@ body {
 }
 .hint-btn:disabled { opacity: 0.4; cursor: default; }
 .hint-text { font-style: normal; }
-.hint-loud { font-weight: 800; font-style: normal; text-transform: uppercase; }
+.hint-loud { font-weight: 900; font-style: normal; text-transform: uppercase; text-decoration: underline; text-underline-offset: 2px; }
 .hint-list { display: flex; flex-direction: column; gap: 0.3rem; }
 .hint-btn {
   font: inherit;

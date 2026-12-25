@@ -750,9 +750,13 @@ document.querySelectorAll(".hints").forEach((box) => {
       const at = h.loud ? h.text.indexOf(h.loud) : -1;
       if (at < 0) p.append(h.text);
       else {
-        const loud = document.createElement("span");
+        // <strong><u> so it's bold + underlined even without the stylesheet
+        const loud = document.createElement("strong");
         loud.className = "hint-loud";
-        loud.textContent = h.loud;
+        const u = document.createElement("u");
+        u.textContent = h.loud.toUpperCase();
+        loud.append(u);
+        loud.style.cssText = "font-weight:900;text-transform:uppercase;text-decoration:underline;font-style:normal;";
         p.append(h.text.slice(0, at), loud, h.text.slice(at + h.loud.length));
       }
     } else {
