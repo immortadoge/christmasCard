@@ -38,10 +38,11 @@ const CONFIG = {
   hints: {
     expert: {
       phone: {
+        // same as novice (intermediate uses these too)
         hints: [
-          "Look really close at the pictures.",
-          "What order did we see the sites?",
-          "Notice how Eliana is missing from one of the pictures.",
+          "Have you looked at the photos really closely?",
+          "Have you read about what sites we saw in Europe in our Christmas Card?",
+          "Notice how Eli is missing from one of the photos...",
         ],
         solution: "7819",
       },
@@ -50,6 +51,7 @@ const CONFIG = {
           "These numbers seem to refer to something in the card.",
           "Li W Le seem to be short for something.",
           "Line, Word, Letter",
+          'Look at 2nd line on the christmas card, 5th word in that line, and 4th letter of that word, you should get "w" as your first letter',
         ],
         solution: "Wood Green",
       },
@@ -68,6 +70,7 @@ const CONFIG = {
           "Each row corresponds to 1 letter for a total of 9 letters for the code.",
           "Li, W and Le are probably short for something that pertains to something in the christmas card",
           "Line Word Letter",
+          'Look at 2nd line on the christmas card, 5th word in that line, and 4th letter of that word, you should get "w" as your first letter',
         ],
         solution: "Wood Green",
       },
