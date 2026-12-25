@@ -439,9 +439,17 @@ body.peaceful .seek { background: linear-gradient(90deg, #f2c14e var(--fill, 0%)
 }
 #message-step .cipher-note { grid-column: 1; justify-self: end; }
 #message-step .msg-phone { grid-column: 2; }
+/* kitten code page: phone dead center, card picture off to its left */
+#code-step .msg-layout {
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  align-items: center; gap: 1.2rem; width: 100vw; padding: 0 1rem;
+}
+#code-step .clue3-pic { grid-column: 1; justify-self: end; width: min(440px, 100%); }
+#code-step .kitten-phone { grid-column: 2; }
 @media (max-width: 760px) {
-  #message-step .msg-layout { grid-template-columns: 1fr; justify-items: center; }
-  #message-step .cipher-note, #message-step .msg-phone { grid-column: 1; justify-self: center; }
+  #message-step .msg-layout, #code-step .msg-layout { grid-template-columns: 1fr; justify-items: center; }
+  #message-step .cipher-note, #message-step .msg-phone,
+  #code-step .clue3-pic, #code-step .kitten-phone { grid-column: 1; justify-self: center; }
 }
 .cipher-note {
   max-width: 260px; padding: 1rem 1.1rem;
