@@ -94,6 +94,8 @@ body {
   .puzzle-layout > .clue3-pic, .puzzle-layout > .side-right { grid-column: 1; grid-row: auto; justify-self: center; }
 }
 .hint-btn:disabled { opacity: 0.4; cursor: default; }
+.hint-text { font-style: normal; }
+.hint-loud { font-weight: 800; font-style: normal; text-transform: uppercase; }
 .hint-list { display: flex; flex-direction: column; gap: 0.3rem; }
 .hint-btn {
   font: inherit;

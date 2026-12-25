@@ -93,7 +93,8 @@ const CONFIG = {
         hints: [
           "People seem to be wearing different color shirts",
           "People seem to be celebrating in a specific order",
-          "Throughout the Christmas card there are sentences with a color and a number in it.",
+          // { text, loud: "word" } shows just that word in bold UPPERCASE
+          { text: "Throughout the Christmas card there are sentences with a color and a number in it.", loud: "sentences" },
         ],
         solution: "4823",
       },
@@ -743,7 +744,20 @@ document.querySelectorAll(".hints").forEach((box) => {
     const p = document.createElement("p");
     p.className = "hint-text";
     p.innerHTML = `<b>${all[shown].label}:</b> `;
-    p.append(all[shown].text);
+    const h = all[shown].text;
+    if (h && typeof h === "object") {
+      // plain text, with only the "loud" word bold + uppercase
+      const at = h.loud ? h.text.indexOf(h.loud) : -1;
+      if (at < 0) p.append(h.text);
+      else {
+        const loud = document.createElement("span");
+        loud.className = "hint-loud";
+        loud.textContent = h.loud;
+        p.append(h.text.slice(0, at), loud, h.text.slice(at + h.loud.length));
+      }
+    } else {
+      p.append(h);
+    }
     list.append(p);
     // if the new hint is off screen, scroll down until all of it shows
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
