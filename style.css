@@ -493,6 +493,7 @@ body.peaceful .seek { background: linear-gradient(90deg, #f2c14e var(--fill, 0%)
   margin-top: 1.2rem; max-width: min(460px, 86vw);
   padding: 0.7rem 1rem; border: 2px dashed #f2c14e; border-radius: 10px;
   font-size: 0.95rem; font-style: italic; line-height: 1.4; color: #fbe6b0;
+  text-align: center; /* text centered inside the dashed box */
 }
 @keyframes ring { 0%, 50%, 100% { transform: rotate(0); } 10% { transform: rotate(18deg); } 20% { transform: rotate(-16deg); } 30% { transform: rotate(10deg); } 40% { transform: rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .tap-bell { animation: none; } }
