@@ -145,6 +145,7 @@
   let chaosTimer = null;
   function begin(level) {
     window.cardLevel = level; // "novice" | "intermediate" | "expert"
+    if (window.onLevelChosen) window.onLevelChosen(level);
     const gate = document.getElementById("tap-gate");
     gate.classList.add("gone");
     setTimeout(() => gate.remove(), 600);

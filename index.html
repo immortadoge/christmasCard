@@ -44,6 +44,7 @@
 
     <!-- A note between pages (after the clue 3 video) -->
     <div id="nathan-rain" class="nathan-rain" aria-hidden="true"></div>
+    <div id="num-rain" class="num-rain" aria-hidden="true"></div>
     <section id="note-step" class="step card note" hidden>
       <p id="note-text" class="note-text"></p>
       <button id="note-btn" class="btn" hidden>Let's do it</button>
@@ -67,6 +68,7 @@
 
     <!-- iPhone passcode lock screen -->
     <section id="phone-step" class="step" hidden>
+      <div class="msg-layout phone-layout">
       <div class="phone">
         <!-- Locked screen: shows first, then slides up to the passcode -->
         <div id="lockscreen" class="lockscreen" hidden>
@@ -124,9 +126,10 @@
         </div>
         <div class="home-bar"></div>
       </div>
+      <button id="photos-btn" class="photos-big" type="button" hidden><span class="big-icon" aria-hidden="true">📸</span><span>See family photos</span></button>
+      </div>
       <div class="hints" data-puzzle="phone"></div>
       <button class="btn btn-ghost rewatch-btn" data-puzzle="phone">↻ Replay video</button>
-      <button id="photos-btn" class="btn btn-ghost" type="button" hidden>📸 See family photos</button>
     </section>
 
     <!-- Phone with a text message (the clue) -->
@@ -168,11 +171,11 @@
     <section id="photos-step" class="step photos-step" hidden>
       <h2>📸 Family photos</h2>
       <div class="photo-grid">
-        <img src="photos/1-wimbledon.jpg" alt="Family at Wimbledon Centre Court">
-        <img src="photos/2-stonehedge.jpg" alt="Family at Stonehenge">
-        <img src="photos/3-cemetery.jpg" alt="Family at the Normandy American Cemetery">
-        <img src="photos/4-bunker.jpg" alt="Family inside a beach bunker">
-        <img src="photos/5-escape.jpg" alt="Family in an escape room">
+        <figure><img src="photos/1-wimbledon.jpg" alt="Family at Wimbledon Centre Court"><figcaption>Wimbledon</figcaption></figure>
+        <figure><img src="photos/2-stonehedge.jpg" alt="Family at Stonehenge"><figcaption>Stonehenge</figcaption></figure>
+        <figure><img src="photos/3-cemetery.jpg" alt="Family at the Normandy American Cemetery"><figcaption>WWII historical sites (memorials &amp; cemeteries)</figcaption></figure>
+        <figure><img src="photos/4-bunker.jpg" alt="Family inside a beach bunker"><figcaption>breaches &amp; bunkers of Normandy</figcaption></figure>
+        <figure><img src="photos/5-escape.jpg" alt="Family in an escape room"><figcaption>escape room</figcaption></figure>
       </div>
       <button id="photos-back" class="btn" type="button">← Go back to phone</button>
     </section>

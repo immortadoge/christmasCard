@@ -31,34 +31,90 @@ const CONFIG = {
   passcode: "7819",      // phone lock screen passcode (digits only)
   word: /^wood ?green$/i, // station answer: any caps, one optional space only between "wood" and "green"
   code: "4823",          // secret code (digits only)
+  // Hints per level and puzzle. Each level can have any number of hints;
+  // the button steps Hint 1 -> Hint 2 -> ... -> Solution.
+  // A level or puzzle left out uses the expert one.
+  //   phone = Peanut passcode, word = Natbutt station chat, code = kitten phone
   hints: {
-    // [hint 1, hint 2, hint 3, solution]
-    phone: [
-      "Look really close at the pictures.",
-      "What order did we see the sites?",
-      "Notice how Eliana is missing from one of the pictures.",
-      "7819",
-    ],
-    word: [
-      "These numbers seem to refer to something in the card.",
-      "Li W Le seem to be short for something.",
-      "Line, Word, Letter",
-      "Wood Green",
-    ],
-    code: [
-      "Did you notice our outfits changed?",
-      "Some sentences seem to link a color and a number...",
-      "We seem to celebrate at different times...",
-      "4823",
-    ],
+    expert: {
+      phone: {
+        hints: [
+          "Look really close at the pictures.",
+          "What order did we see the sites?",
+          "Notice how Eliana is missing from one of the pictures.",
+        ],
+        solution: "7819",
+      },
+      word: {
+        hints: [
+          "These numbers seem to refer to something in the card.",
+          "Li W Le seem to be short for something.",
+          "Line, Word, Letter",
+        ],
+        solution: "Wood Green",
+      },
+      code: {
+        hints: [
+          "Did you notice our outfits changed?",
+          "Some sentences seem to link a color and a number...",
+          "We seem to celebrate at different times...",
+        ],
+        solution: "4823",
+      },
+    },
+    intermediate: {
+      word: {
+        hints: [
+          "Each row corresponds to 1 letter for a total of 9 letters for the code.",
+          "Li, W and Le are probably short for something that pertains to something in the christmas card",
+          "Line Word Letter",
+        ],
+        solution: "Wood Green",
+      },
+      // phone / code: same as expert until filled in
+    },
+    novice: {
+      phone: {
+        hints: [
+          "Have you looked at the photos really closely?",
+          "Have you read about what sites we saw in Europe in our Christmas Card?",
+          "Notice how Eli is missing from one of the photos...",
+        ],
+        solution: "7819",
+      },
+      word: {
+        hints: [
+          "Each row corresponds to 1 letter for a total of 9 letters for the code.",
+          'Look at 2nd line on the christmas card, 5th word in that line, and 4th letter of that word, you should get "w" as your first letter',
+        ],
+        solution: "Wood Green",
+      },
+      code: {
+        hints: [
+          "People seem to be wearing different color shirts",
+          "People seem to be celebrating in a specific order",
+          "Throughout the Christmas card there are sentences with a color and a number in it.",
+        ],
+        solution: "4823",
+      },
+    },
   },
   placeholderSeconds: 3, // how long a placeholder "video" lasts
   // Seconds into a video to cut to the next page (its sound keeps playing)
   cutAt: { intro: 29 },
+  // Novice: numbers snow down during parts of a video: [from s, to s, text]
+  numberSnow: { third: [[0, 3, "1"], [3, 6, "2"], [6, 10, "3"]] },
   // Sounds at a moment in a video: [seconds, sound name in window.sfx]
   cues: { third: [[12.4, "rush"]] }, // she points at her watch: gotta go!
   lockSeconds: 2,        // how long the locked phone shows before it opens
 };
+
+// Hints for a puzzle at the chosen level: { hints: [...], solution }
+function getHints(puzzle) {
+  const level = window.cardLevel || "expert";
+  const set = (CONFIG.hints[level] || {})[puzzle] || CONFIG.hints.expert[puzzle];
+  return { hints: set.hints || [], solution: set.solution || "" };
+}
 
 // ===== Order of the card =====
 const STEPS = [
@@ -114,6 +170,7 @@ function updateTrain() {
 function show(name) {
   for (const [key, el] of Object.entries(sections)) el.hidden = key !== name;
   currentPage = name;
+  if (name !== "video") stopNumberSnow();
   updateTrain();
 }
 
@@ -307,7 +364,7 @@ function startMessage(onDone) {
   if (level !== "expert") {
     text = text.replace("you have to figure it out.", "you have to use an Ottendorf cipher.");
   }
-  $("cipher-note").hidden = level !== "novice";
+  $("cipher-note").hidden = level === "expert"; // novice + intermediate
   $("map-btn").hidden = level === "expert";
   $("map-btn").onclick = () => show("map");
   $("map-back").onclick = () => show("message");
@@ -327,8 +384,7 @@ function startMessage(onDone) {
   chatTimers = [];
   input.value = "";
 
-  const hints = CONFIG.hints.word.slice(0, 3);
-  const solution = CONFIG.hints.word[3];
+  const { hints, solution } = getHints("word");
   let hintsUsed = 0;
   let stage = "ask";   // "ask" -> "answer" -> "done"
   let busy = true;     // true while Natbutt is "typing"
@@ -350,7 +406,9 @@ function startMessage(onDone) {
   };
   const tableNode = () => {
     const t = document.createElement("table");
-    table.forEach((row, r) => {
+    // novice gets the full column names
+    const rows = level === "novice" ? [["Line", "Word", "Letter"], ...table.slice(1)] : table;
+    rows.forEach((row, r) => {
       const tr = t.insertRow();
       row.forEach((cell) => {
         const c = document.createElement(r === 0 ? "th" : "td");
@@ -487,9 +545,44 @@ function playBloopers() {
   $("dance-btn").onclick = () => playFinal();
 }
 
+// Numbers falling like snow while a video plays (novice only)
+let numSnowTimer = null;
+function stopNumberSnow() {
+  clearInterval(numSnowTimer);
+  numSnowTimer = null;
+  const layer = $("num-rain");
+  if (layer) layer.innerHTML = "";
+}
+function startNumberSnow(video, key) {
+  stopNumberSnow();
+  const parts = CONFIG.numberSnow[key];
+  if (!parts || (window.cardLevel || "expert") !== "novice") return;
+  const layer = $("num-rain");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  numSnowTimer = setInterval(() => {
+    if (video.paused || video.ended) return;
+    const now = video.currentTime;
+    const part = parts.find(([from, to]) => now >= from && now < to);
+    if (!part) return;
+    for (let k = 0; k < 2; k++) {        // 2 flakes every 150 ms = lots
+      const el = document.createElement("span");
+      el.className = "num-flake";
+      el.textContent = part[2];
+      el.style.left = `${Math.random() * 98}vw`;
+      el.style.fontSize = `${1.4 + Math.random() * 2.6}rem`;
+      el.style.setProperty("--drift", `${(Math.random() - 0.5) * 12}vw`);
+      el.style.setProperty("--spin", `${(Math.random() - 0.5) * 120}deg`);
+      el.style.animationDuration = reduce ? "0s" : `${2.5 + Math.random() * 2.5}s`;
+      el.addEventListener("animationend", () => el.remove());
+      layer.append(el);
+    }
+  }, 150);
+}
+
 // onDone runs once when the video ends. Pass null to stay on the video.
 function playVideo(key, onDone) {
   show("video");
+  stopNumberSnow();
   $("final-replay-btn").hidden = true;
   $("bloopers-btn").hidden = true;
   $("dance-btn").hidden = true;
@@ -524,6 +617,7 @@ function playVideo(key, onDone) {
     video.addEventListener("play", syncPaused);
     video.addEventListener("pause", syncPaused);
     video.addEventListener("ended", finish);
+    startNumberSnow(video, key);
     // timed sounds (fire when playing past the moment, not when jumping over it)
     const cues = CONFIG.cues[key] || [];
     let cuePrev = 0;
@@ -617,10 +711,11 @@ document.querySelectorAll(".rewatch-btn").forEach((btn) => {
   });
 });
 
-// ===== Hints: one button that steps Hint 1 -> Hint 2 -> Solution =====
+// ===== Hints: one button that steps Hint 1 -> Hint 2 -> ... -> Solution =====
+// Built per level once the level is picked (see window.onLevelChosen).
+const hintResets = [];
 document.querySelectorAll(".hints").forEach((box) => {
-  const hints = CONFIG.hints[box.dataset.puzzle] || [];
-  const labels = ["Hint 1", "Hint 2", "Hint 3", "Solution"];
+  const puzzle = box.dataset.puzzle;
   const row = document.createElement("div");
   row.className = "hint-row";
   const list = document.createElement("div");
@@ -631,32 +726,43 @@ document.querySelectorAll(".hints").forEach((box) => {
   b.type = "button";
   b.className = "hint-btn";
   let shown = 0;
-  const label = () => { b.textContent = labels[shown] || "Solution"; };
-  label();
+  // steps = hint 1..N, then the solution
+  const steps = () => {
+    const { hints, solution } = getHints(puzzle);
+    const out = hints.map((text, i) => ({ label: `Hint ${i + 1}`, text }));
+    if (solution) out.push({ label: "Solution", text: solution });
+    return out;
+  };
+  const label = () => {
+    const all = steps();
+    b.disabled = shown >= all.length;
+    b.textContent = all[Math.min(shown, all.length - 1)]?.label || "Hint";
+  };
   b.addEventListener("click", () => {
-    if (shown >= hints.length) return;
+    const all = steps();
+    if (shown >= all.length) return;
     const p = document.createElement("p");
     p.className = "hint-text";
-    p.innerHTML = `<b>${labels[shown]}:</b> `;
-    p.append(hints[shown]);
+    p.innerHTML = `<b>${all[shown].label}:</b> `;
+    p.append(all[shown].text);
     list.append(p);
     // if the new hint is off screen, scroll down until all of it shows
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => p.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" }));
     shown += 1;
-    if (shown >= hints.length) b.disabled = true;
-    else label();
+    label();
   });
+  hintResets.push(() => { shown = 0; list.innerHTML = ""; label(); });
+  label();
 
   // Replay video sits next to the hint button
   const rewatch = box.parentElement.querySelector(".rewatch-btn, .back-btn");
   row.append(b);
   if (rewatch) row.append(rewatch);
-  // novice "See family photos" sits in the same row
-  const photosBtn = box.parentElement.querySelector("#photos-btn");
-  if (photosBtn) row.append(photosBtn);
   box.append(row, list);
 });
+// chaos.js calls this when Novice / Intermediate / Expert is tapped
+window.onLevelChosen = () => hintResets.forEach((reset) => reset());
 
 // ===== iPhone passcode =====
 // The code page gets its own copy of the phone, with the kitten wallpaper.
