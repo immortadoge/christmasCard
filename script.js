@@ -10,7 +10,7 @@ const CONFIG = {
   },
   // Text message shown on the phone after the passcode
   message: {
-    from: "Nathan",
+    from: "Natbutt",
     text: "We found your iPhone. We will leave it with security at the station we are getting off the tube. We are tremendously good samaritans, but we think you should work for it to make up for your absent mindedness of losing your phone. So rather than tell you the station name, you have to figure it out.",
     // sent as a second message, shown as columns; first row is the header
     table: [
@@ -63,7 +63,6 @@ const STEPS = [
   { type: "video", key: "intro" },
   { type: "phone" },
   { type: "message" },
-  { type: "word" },
   { type: "video", key: "third" },
   { type: "code" },
   { type: "congrats" },
@@ -78,7 +77,6 @@ const sections = {
   message: $("message-step"),
   congrats: $("congrats-step"),
   title: $("title-step"),
-  word: $("word-step"),
   code: $("code-step"),
 };
 
@@ -87,6 +85,8 @@ let placeholderTimer = null;
 
 function show(name) {
   for (const [key, el] of Object.entries(sections)) el.hidden = key !== name;
+  // subway sounds only while the Peanut phone puzzle is on screen
+  if (window.subway) name === "phone" ? window.subway.start() : window.subway.stop();
 }
 
 function next() {
@@ -108,7 +108,6 @@ function next() {
   else if (step.type === "video") playVideo(step.key, next);
   else if (step.type === "phone") startPhone(next);
   else if (step.type === "message") startMessage(next);
-  else if (step.type === "word") startWord(next);
   else if (step.type === "code") startPhone(next, "code", CONFIG.code);
 }
 
@@ -131,22 +130,77 @@ function startTitle(onDone) {
   }, 85);
 }
 
-// ===== Phone text message =====
-let typingTimer = null;
+// ===== Phone text chat (clue 2): you answer by texting back =====
+const YES = /^(yes|ya|yuh|y)$/i;
+const ASK_OK = "Is this ok with you (Yes or ya or yuh)";
+const ASK_ANSWER = "Respond to me with the answer and I'll confirm it is correct (Type hint for a hint)";
+const NOPE = [
+  "Nope.", "Not even close.", "Nah.", "That's not right.", "Try again.",
+  "Wrong station, buddy.", "Nope, your phone isn't there.", "LOL no.",
+  "Negative.", "Uh... no.", "Swing and a miss.", "Mind the gap... in your answer.",
+  "Nice try, but no.", "Nein.", "Non.", "Not quite.", "Nope nope nope.",
+  "Are you even trying?", "Wrong!", "That's a hard no.", "Keep guessing.",
+  "Cold. Very cold.", "Incorrect.", "Hmm, no.", "Wrong line entirely.",
+  "Your phone is crying somewhere. Not there though.", "Absolutely not.",
+  "Nooooope.", "Close? No. Not close.", "That's not a stop we got off at.",
+  "Denied.", "Bzzzt. Wrong.", "Not it.", "Nope. Reread the card.",
+  "Have you tried being right?", "Nuh uh.", "That ain't it.",
+];
+
+// Hold and drag the chat with a mouse to scroll it (fingers already do this)
+{
+  const thread = $("msg-thread");
+  let startY = 0, startTop = 0, dragging = false;
+  thread.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    // leave the scroll bar itself alone
+    if (e.offsetX > thread.clientWidth) return;
+    dragging = true;
+    startY = e.clientY;
+    startTop = thread.scrollTop;
+    thread.setPointerCapture(e.pointerId);
+    thread.classList.add("dragging");
+  });
+  thread.addEventListener("pointermove", (e) => {
+    if (dragging) thread.scrollTop = startTop - (e.clientY - startY);
+  });
+  const end = () => { dragging = false; thread.classList.remove("dragging"); };
+  thread.addEventListener("pointerup", end);
+  thread.addEventListener("pointercancel", end);
+}
+
+let chatTimers = [];
 function startMessage(onDone) {
   show("message");
   const { from, text, table } = CONFIG.message;
   $("msg-name").textContent = from;
   $("msg-avatar").textContent = from.charAt(0).toUpperCase();
-  const wrap = $("msg-bubble");
-  wrap.innerHTML = "";
-  const textBubble = document.createElement("div");
-  textBubble.className = "bubble in";
-  textBubble.textContent = text;
-  wrap.append(textBubble);
-  if (table && table.length) {
-    const tb = document.createElement("div");
-    tb.className = "bubble in table-bubble";
+  const thread = $("msg-thread");
+  const form = $("msg-form");
+  const input = $("msg-text");
+  thread.querySelectorAll(".bubble").forEach((b) => b.remove());
+  chatTimers.forEach(clearTimeout);
+  chatTimers = [];
+  input.value = "";
+
+  const hints = CONFIG.hints.word.slice(0, 3);
+  const solution = CONFIG.hints.word[3];
+  let hintsUsed = 0;
+  let stage = "ask";   // "ask" -> "answer" -> "done"
+  let busy = true;     // true while Natbutt is "typing"
+  let lastNope = -1;
+
+  const scrollDown = () => (thread.scrollTop = thread.scrollHeight);
+  const addBubble = (side, content) => {
+    const b = document.createElement("div");
+    b.className = `bubble ${side}`;
+    if (typeof content === "string") b.textContent = content;
+    else b.append(content);
+    thread.append(b);
+    scrollDown();
+    return b;
+  };
+  const tableNode = () => {
     const t = document.createElement("table");
     table.forEach((row, r) => {
       const tr = t.insertRow();
@@ -156,30 +210,77 @@ function startMessage(onDone) {
         tr.append(c);
       });
     });
-    tb.append(t);
-    wrap.append(tb);
-  }
-  // "..." typing dots first, then the message pops in
-  $("msg-typing").hidden = false;
-  $("msg-bubble").hidden = true;
-  clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => {
-    $("msg-typing").hidden = true;
-    $("msg-bubble").hidden = false;
-  }, 1500);
-  $("msg-next-btn").onclick = () => {
-    clearTimeout(typingTimer);
-    onDone();
+    return t;
   };
-}
+  // Natbutt types "..." then sends each message in turn
+  const reply = (messages, then) => {
+    busy = true;
+    let delay = 0;
+    messages.forEach((m) => {
+      const typingFor = 700 + Math.min(1300, (typeof m === "string" ? m.length : 60) * 6);
+      chatTimers.push(setTimeout(() => {
+        const dots = addBubble("in typing", "");
+        dots.innerHTML = "<i></i><i></i><i></i>";
+        chatTimers.push(setTimeout(() => {
+          dots.remove();
+          const b = addBubble("in", m);
+          if (typeof m !== "string") b.classList.add("table-bubble");
+        }, typingFor));
+      }, delay));
+      delay += typingFor + 350;
+    });
+    chatTimers.push(setTimeout(() => { busy = false; then && then(); }, delay));
+  };
 
-// Back on the word page: return to the message, typing kept
-$("word-back-btn").addEventListener("click", () => {
-  show("message");
-  $("msg-typing").hidden = true;
-  $("msg-bubble").hidden = false;
-  $("msg-next-btn").onclick = () => { show("word"); $("word-input").focus(); };
-});
+  reply([`${text} ${ASK_OK}`]);
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const said = input.value.trim();
+    if (!said || busy || stage === "done") return;
+    input.value = "";
+    addBubble("out", said);
+
+    if (stage === "ask") {
+      if (!YES.test(said)) return reply([ASK_OK]);
+      stage = "answer";
+      busy = true;
+      if (window.sfx) window.sfx.suspense();   // duh duh duhhh
+      chatTimers.push(setTimeout(() => reply([tableNode(), ASK_ANSWER]), 2600));
+      return;
+    }
+
+    // stage === "answer"
+    if (CONFIG.word.test(said)) {
+      stage = "done";
+      return reply(["Correct! 🎉 Your phone is waiting for you at Wood Green station."], () => {
+        chatTimers.push(setTimeout(onDone, 1800));
+      });
+    }
+    if (/^hint$/i.test(said)) {
+      if (hintsUsed < hints.length) {
+        const h = hints[hintsUsed];
+        hintsUsed += 1;
+        const left = hints.length - hintsUsed;
+        return reply([`Hint ${hintsUsed}: ${h} (${left ? `${left} hint${left > 1 ? "s" : ""} left` : "no hints left"})`]);
+      }
+      if (hintsUsed === hints.length) {
+        hintsUsed += 1;
+        return reply(["Only solution left"]);
+      }
+      // asked again after "Only solution left": give it up
+      return reply([`Fine... it's ${solution}. Type it in.`]);
+    }
+    if (/^solution$/i.test(said) && hintsUsed > hints.length) {
+      return reply([`Fine... it's ${solution}. Type it in.`]);
+    }
+    let i;
+    do { i = Math.floor(Math.random() * NOPE.length); } while (i === lastNope);
+    lastNope = i;
+    reply([NOPE[i]]);
+  };
+  setTimeout(() => input.focus(), 50);
+}
 
 function shake(el) {
   el.classList.remove("shake");
@@ -473,29 +574,6 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 10000);
-
-// ===== Word =====
-function startWord(onDone) {
-  show("word");
-  const form = $("word-form");
-  const input = $("word-input");
-  const msg = $("word-msg");
-  input.value = "";
-  msg.textContent = "";
-  input.focus();
-
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (CONFIG.word.test(input.value.trim())) {
-      form.onsubmit = null;
-      onDone();
-    } else {
-      msg.textContent = "Not quite. Try again!";
-      shake(input);
-      input.select();
-    }
-  };
-}
 
 // While a video shows: ← / → skip back / forward 5 seconds.
 // Other video keys (space, J/K/L, F, M...) do nothing.

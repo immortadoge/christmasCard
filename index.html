@@ -122,27 +122,15 @@
             <div id="msg-name" class="msg-name"></div>
           </div>
         </div>
-        <div class="msg-thread">
+        <div id="msg-thread" class="msg-thread" aria-live="polite">
           <div class="msg-time">Today <span class="phone-clock">9:41</span></div>
-          <div id="msg-typing" class="bubble in typing"><i></i><i></i><i></i></div>
-          <div id="msg-bubble" class="bubbles" hidden></div>
         </div>
-        <div class="msg-input"><span>iMessage</span></div>
+        <form id="msg-form" class="msg-input" autocomplete="off">
+          <input id="msg-text" type="text" placeholder="iMessage" aria-label="Reply to the text" enterkeyhint="send">
+          <button id="msg-send" class="msg-send" type="submit" aria-label="Send">&#8593;</button>
+        </form>
         <div class="home-bar"></div>
       </div>
-      <button id="msg-next-btn" class="btn">Enter code</button>
-    </section>
-
-    <!-- Word entry -->
-    <section id="word-step" class="step card" hidden>
-      <h2>What station do you need to go to?</h2>
-      <form id="word-form" class="entry-form" autocomplete="off">
-        <input id="word-input" type="text" placeholder="Type the station" aria-label="Station name">
-        <button class="btn" type="submit">Enter</button>
-      </form>
-      <p id="word-msg" class="msg" aria-live="polite"></p>
-      <div class="hints" data-puzzle="word"></div>
-      <button id="word-back-btn" class="btn btn-ghost back-btn">← Back</button>
     </section>
 
     <!-- Code entry -->
@@ -164,6 +152,7 @@
     </section>
 
   </main>
+  <script src="subway.js"></script>
   <script src="script.js"></script>
   <script src="chaos.js"></script>
 </body>
