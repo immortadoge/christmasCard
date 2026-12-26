@@ -871,6 +871,8 @@ function startPhone(onDone, page = "phone", passcode = CONFIG.passcode) {
       ? "Press only if you have a hard time seeing small things"
       : "See family photos";
     sections.photos.classList.toggle("no-labels", lvl === "intermediate");
+    // intermediate's button has no 📸
+    $("photos-btn").querySelector(".big-icon").hidden = lvl === "intermediate";
     $("photos-btn").onclick = () => { show("photos"); scrollTo(0, 0); };
     $("photos-back").onclick = () => show("phone");
   }
