@@ -929,6 +929,17 @@ setInterval(updateClock, 10000);
   layout.classList.add("puzzle-layout");
   const side = document.createElement("div");
   side.className = "side-right";
+  // reminders at the top of the side column
+  const tips = ["Don't forget to look at the Christmas card for clues"];
+  if (name === "phone" || name === "code") tips.push("The video may have important details, be sure to rewatch");
+  const tipBox = document.createElement("div");
+  tipBox.className = "side-tips";
+  tips.forEach((t) => {
+    const p = document.createElement("p");
+    p.textContent = `💡 ${t}`;
+    tipBox.append(p);
+  });
+  side.append(tipBox);
   // replay video + "go to another page" buttons, made big
   sec.querySelectorAll(".rewatch-btn, #photos-btn, #map-btn").forEach((btn) => {
     btn.classList.add("side-btn");
