@@ -527,6 +527,7 @@ body.peaceful .seek { background: linear-gradient(90deg, #f2c14e var(--fill, 0%)
 }
 .photo-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
 .photo-grid figcaption { font-size: 1.05rem; color: #ffe9a8; text-align: center; }
+.photos-step.no-labels figcaption { display: none; } /* intermediate: no labels */
 .photo-grid img {
   width: 100%; height: auto; border-radius: 10px;
   border: 3px solid #f2c14e; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);

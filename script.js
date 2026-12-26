@@ -864,7 +864,13 @@ function startPhone(onDone, page = "phone", passcode = CONFIG.passcode) {
   show(page);
   if (page === "phone") {
     showLockScreen();
-    $("photos-btn").hidden = (window.cardLevel || "expert") !== "novice";
+    const lvl = window.cardLevel || "expert";
+    // novice + intermediate get the photos; intermediate's have no labels
+    $("photos-btn").hidden = lvl === "expert";
+    $("photos-btn-label").textContent = lvl === "intermediate"
+      ? "Press only if you have a hard time seeing small things"
+      : "See family photos";
+    sections.photos.classList.toggle("no-labels", lvl === "intermediate");
     $("photos-btn").onclick = () => { show("photos"); scrollTo(0, 0); };
     $("photos-back").onclick = () => show("phone");
   }
