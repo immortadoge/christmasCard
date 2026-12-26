@@ -5,6 +5,9 @@
 // The train gets more chaotic the longer it has played in total (CHAOS_SECONDS).
 (() => {
   const VOLUME = 0.6;
+  // train-only mute (other sound effects don't go through this)
+  let muted = localStorage.getItem("trainMuted") === "1";
+  const trainVolume = () => (muted ? 0 : calm ? VOLUME * 0.5 : VOLUME);
   const CHAOS_SECONDS = 180; // train time until it's at full chaos
   let ctx = null;
   let master = null;
@@ -206,7 +209,7 @@
       const t = ctx.currentTime;
       master.gain.cancelScheduledValues(t);
       master.gain.setValueAtTime(master.gain.value, t);
-      master.gain.linearRampToValueAtTime(calm ? VOLUME * 0.5 : VOLUME, t + 1.5);
+      master.gain.linearRampToValueAtTime(trainVolume(), t + 1.5);
       return;
     }
     running = true;
@@ -219,7 +222,7 @@
     const t = ctx.currentTime;
     master.gain.cancelScheduledValues(t);
     master.gain.setValueAtTime(master.gain.value, t);
-    master.gain.linearRampToValueAtTime(calm ? VOLUME * 0.5 : VOLUME, t + 1.5);
+    master.gain.linearRampToValueAtTime(trainVolume(), t + 1.5);
   }
 
   function stop() {
@@ -235,7 +238,17 @@
     setTimeout(() => old.forEach((n) => { try { n.stop(); } catch {} }), 700);
   }
 
-  window.subway = { start, stop, get running() { return running; } };
+  function setMuted(m) {
+    muted = !!m;
+    try { localStorage.setItem("trainMuted", muted ? "1" : "0"); } catch {}
+    if (ctx && running) {
+      const t = ctx.currentTime;
+      master.gain.cancelScheduledValues(t);
+      master.gain.setValueAtTime(master.gain.value, t);
+      master.gain.linearRampToValueAtTime(trainVolume(), t + 0.3);
+    }
+  }
+  window.subway = { start, stop, setMuted, get muted() { return muted; }, get running() { return running; } };
 
   // ----- Horror sting: rising dread, DUH ... DUH ... DUHHHH, then a shriek -----
   function suspense() {

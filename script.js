@@ -162,8 +162,24 @@ function videoSoundPlaying() {
   const v = $("video-slot").querySelector("video");
   return !!v && !v.paused && !v.ended;
 }
+// Mute button: only for the background train noise
+function paintTrainMute() {
+  const btn = $("train-mute");
+  const m = window.subway && window.subway.muted;
+  btn.textContent = m ? "🚆🔇 Train sound off" : "🚆🔊 Train sound on";
+  btn.setAttribute("aria-pressed", m ? "true" : "false");
+}
+$("train-mute").addEventListener("click", () => {
+  if (!window.subway) return;
+  window.subway.setMuted(!window.subway.muted);
+  paintTrainMute();
+});
+paintTrainMute();
+
 function updateTrain() {
   if (!window.subway) return;
+  // show the mute button only on pages that have the train
+  $("train-mute").hidden = !TRAIN_PAGES.includes(currentPage);
   if (TRAIN_PAGES.includes(currentPage) && !videoSoundPlaying()) {
     window.subway.start({ calm: currentPage === "congrats" });
   } else {

@@ -69,6 +69,16 @@ body {
 .side-right .hint-btn { width: 100%; font-size: 1.15rem; padding: 0.7rem 1rem; }
 .side-right .hint-text { max-width: none; text-align: left; }
 
+/* train-only mute button, top right */
+.train-mute {
+  position: fixed; top: 14px; right: 14px; z-index: 9;
+  font: 600 1rem/1 Georgia, serif; padding: 0.6rem 1rem;
+  border-radius: 999px; border: 2px solid #f2c14e; cursor: pointer;
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+}
+.train-mute:hover { background: rgba(242, 193, 78, 0.3); }
+.train-mute[aria-pressed="true"] { border-color: #8e8e93; color: #cfcfcf; }
+
 /* reminder notes above the side buttons */
 .side-tips {
   display: flex; flex-direction: column; gap: 0.5rem;
